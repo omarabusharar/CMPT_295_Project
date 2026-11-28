@@ -1,4 +1,3 @@
-
 import Foundation
 import Darwin
 
@@ -14,13 +13,14 @@ struct MyProgram {
         
     }
 
-   static func create_matrix(width: Int, height: Int, range: ClosedRange<Double> = 0.1...5.0) -> Array<Array<Double>> {
+   // reduced the randomness to make testing across languages easier
+   static func create_matrix(width: Int, height: Int) -> Array<Array<Double>> {
     guard width > 0, height > 0 else {
         return []
     }
     return (0..<height).map { _ in
         (0..<width).map { _ in
-            Double.random(in: range)
+            Double(height * width) / 10.0
         }
     }
    }
@@ -30,7 +30,7 @@ struct MyProgram {
         let output = function(array1, array2)
         let end = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
         let time = (Double) (end - start) * (1e-9) // in seconds
-        print("\(name) done in \(time) seconds.")
+        print("\(name) done in \(String(format: "%.4f", time)) seconds.")
         return (output, time)
     }
 
@@ -48,20 +48,26 @@ struct MyProgram {
             }
             return
         }
-        let array1 = create_matrix(width: width, height: height)
-        let array2 = create_matrix(width: height, height: width)
+       
         print("Warming Up...")
         for index in 0..<3 {
-            let warm1 = create_matrix(width: 200, height: 450)
-            let warm2 = create_matrix(width: 450, height: 200)
-            matrix_multiplication(warm1, warm2)
-            matrixMult(warm1, warm2) // for some reason the reference implementaiton is heavy
+            let warm1 = create_matrix(width: 200, height: 400)
+            let warm2 = create_matrix(width: 400, height: 200)
+            _ = matrixMult(warm1, warm2) 
+            // the reference implementaiton is heavy compared to mine
+            // i find that running it 3 times kicks CPU into the woken up state (albeit slow on my computer but thats a 6th gen intel)
             print("Round \(index + 1)")
         }
-        print("")
-        print("Matrix Muiltiplication Testing...")
-        time_it("Handmade Function", matrix_multiplication, array1, array2)
-        time_it("Rosetta Code", matrixMult, array1, array2)
+        print("\nMatrix Muiltiplication Testing...")
+        let array1 = create_matrix(width: width, height: height)
+        let array2 = create_matrix(width: height, height: width)
+        print("(\(width) x \(height)) x (\(height) x \(width))")
+        _ = time_it("Handmade Function", matrix_multiplication, array1, array2)
+        _ = time_it("Rosetta Code", matrixMult, array1, array2)
+        print("(\(height) x \(width)) x (\(width) x \(height))")
+        _ = time_it("Handmade Function", matrix_multiplication, array2, array1)
+        _ = time_it("Rosetta Code", matrixMult, array2, array1)
+
         return
     }
 }
