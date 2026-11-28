@@ -19,6 +19,7 @@ add $1, %r9
 jmp matrix_multiplication_core
 
 matrix_multiplication_end:
+mov %rdx, %rax
 ret
 
 
