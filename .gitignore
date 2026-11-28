@@ -1,0 +1,12 @@
+*
+
+!*/
+
+!*.*
+
+*.out
+
+.DS_Store
+.vscode
+
+# this is to avoid commiting executables, probably will include some at the end
