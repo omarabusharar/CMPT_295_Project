@@ -46,14 +46,14 @@ struct MyProgram {
    }
 
    // returns time in seconds
-   static func time_it_core(_ name: String, function: () -> Void) -> Double {
+   static func time_it_core(_ name: String, function: () -> Void, _ use_ns: Bool = false) -> Double {
         let start = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
         function()
         let end = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
         let time_ns: Double = (Double) (end - start)   
         let time_s: Double = time_ns * (1e-9) // in seconds
-        if time_s < 0.0001 {
-            print("\(name) done in \(String(format: "%8f", time_ns)) nanoseconds.")
+        if use_ns {
+            print("\(name) done in \(String(format: "%.4f", time_ns)) nanoseconds.")
         } else {
              print("\(name) done in \(String(format: "%.4f", time_s)) seconds.")
         }
@@ -61,24 +61,25 @@ struct MyProgram {
         return time_s
    } 
 
+
     // outputs matrix if needed as well as time in seconds
-    static func time_it_swift(_ name: String, _ function: (Array<Array<Double>>, Array<Array<Double>>) -> Array<Array<Double>>, _ array1: Array<Array<Double>>, _ array2: Array<Array<Double>>) -> (output: Array<Array<Double>>, time: Double) {   
+    static func time_it_swift(_ name: String, _ function: (Array<Array<Double>>, Array<Array<Double>>) -> Array<Array<Double>>, _ array1: Array<Array<Double>>, _ array2: Array<Array<Double>>, _ use_ns: Bool = false) -> (name: String, output: Array<Array<Double>>, time: Double) {   
         var output: [[Double]] = [[]]
 
         let time_s = time_it_core(name, function: {
             output = function(array1, array2)
-        })
+        }, use_ns)
        
-        return (output, time_s)
+        return (name, output, time_s)
     }
 
-    static func time_it_asmc(_ name: String, _ function: (UnsafeMutablePointer<Double>?, UnsafeMutablePointer<Double>?, UnsafeMutablePointer<Double>?, Int32, Int32, Int32) -> Void,_ array1: UnsafeMutablePointer<Double>, _ array2: UnsafeMutablePointer<Double>, outer1: Int32, outer2: Int32, inner: Int32) -> UnsafeMutablePointer<Double> {
+    static func time_it_asmc(_ name: String, _ function: (UnsafeMutablePointer<Double>?, UnsafeMutablePointer<Double>?, UnsafeMutablePointer<Double>?, Int32, Int32, Int32) -> Void,_ array1: UnsafeMutablePointer<Double>, _ array2: UnsafeMutablePointer<Double>, outer1: Int32, outer2: Int32, inner: Int32, _ use_ns: Bool = false) -> (name: String, output: UnsafeMutablePointer<Double>, time: Double) {
         let output: UnsafeMutablePointer<Double> = .allocate(capacity: Int(outer1) * Int(outer2));
 
         let time_s = time_it_core(name, function: {
             function(array1, array2, output, outer1, outer2, inner)
-        }) 
-        return output
+        }, use_ns) 
+        return (name, output, time_s)
     }
 
     // will return L1d, L2, L3, (size in bytes)
@@ -124,43 +125,75 @@ struct MyProgram {
         let swift_array2 = create_matrix_swift(width: outer2, height: inner)
 
         // Assembly and C implementations use a flat array
-        let ptr_array1: UnsafeMutablePointer<Double> = create_matrix_asmc(width: outer1, height: inner)
-        let ptr_array2: UnsafeMutablePointer<Double> = create_matrix_asmc(width: inner, height: outer2)
+        let ptr_array1: UnsafeMutablePointer<Double> = create_matrix_asmc(width: inner, height: outer1)
+        let ptr_array2: UnsafeMutablePointer<Double> = create_matrix_asmc(width: outer2, height: inner)
         
         print("\(cacheName == nil ? "" : "\(cacheName!) - ")(\(outer1) x \(inner)) x (\(inner) x \(outer2))")
-        
-        _ = time_it_swift("Mine Swift", matrix_multiplication, swift_array1, swift_array2)
-        _ = time_it_swift("Rosetta Code Swift", matrixMult, swift_array1, swift_array2)
-        _ = time_it_asmc("Mine C", matrix_multiplication_c, ptr_array1, ptr_array2, outer1: outer1, outer2: outer2, inner: inner)
+        let use_ns: Bool = (cacheName == "L2" || cacheName == "L1d")
+        let mine_swift = time_it_swift("Mine Swift", matrix_multiplication, swift_array1, swift_array2, use_ns)
+        let rc_swift = time_it_swift("Rosetta Code Swift", matrixMult, swift_array1, swift_array2, use_ns)
+        let mine_c = time_it_asmc("Mine C", matrix_multiplication_c, ptr_array1, ptr_array2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
        
         // rosetta code c implementation uses unique order so it needs its own special timing
         let rcc_output: UnsafeMutablePointer<Double> = .allocate(capacity: Int(outer1) * Int(outer2));
-        _ = time_it_core("Rosetta Code C", function: {
+        let rcc_time = time_it_core("Rosetta Code C", function: {
             matrix_multiplication_c_rc(outer1, inner, outer2, ptr_array1, ptr_array2, rcc_output)
-        })
+        }, use_ns)
  
-
-        _ = time_it_asmc("Mine Basic Assembly", matrix_multiplication_asm_basic, ptr_array1, ptr_array2, outer1: outer1, outer2: outer2, inner: inner)
-        _ = time_it_asmc("Mine SIMD", matrix_multiplication_asm_simd, ptr_array1, ptr_array2, outer1: outer1, outer2: outer2, inner: inner)
-
+        let mine_basic = time_it_asmc("Mine Basic Assembly", matrix_multiplication_asm_basic, ptr_array1, ptr_array2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
+        let mine_simd = time_it_asmc("Mine SIMD", matrix_multiplication_asm_simd, ptr_array1, ptr_array2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
+       
+        if verifcation(matrices_swift: [mine_swift, rc_swift], matrices_c: [mine_c, mine_basic, mine_simd, (name: "Rosetta Code C", output: rcc_output, time: rcc_time)]) {
+            print("All matrices verified equal.")
+        }
         free(ptr_array1)
         free(ptr_array2)
         return
     }
 
+    // returns true of all pass
+    static func verifcation(matrices_swift: [(name: String, output: [[Double]], time: Double)], matrices_c: [(name: String, output: UnsafeMutablePointer<Double>, time: Double)]) -> Bool {
+        guard matrices_swift.isEmpty == false, matrices_swift.first!.output.isEmpty == false  else {
+            print("Verification: Swift Arrays are empty")
+            return false
+        }
+       let rows = matrices_swift.first!.output.count // rows
+       let cols = matrices_swift.first!.output[0].count // rows
+       for i in 0..<rows {
+            for j in 0..<cols {
+                // get values from swift array first
+                var array: [(name: String, number: Double)] = matrices_swift.map({
+                    (name: $0.name, number: $0.output[i][j])
+                })
+
+                for matrix in matrices_c {
+                    array.append((name: matrix.name, number: matrix.output[i * cols + j]))
+                }
+
+                if let mismatch = array.first(where: { $0.number != array.first!.number }) {
+                    print("Mismatch found: \(mismatch.name) at row \(i), col \(j) equals \(mismatch.number) not \(array.first?.number ?? 0) like \(array.first?.name ?? "nil")")
+                    return false
+                }
+
+             
+                
+
+            }
+       }
+
+       return true
+    }
+
     static func main() {
         let args = CommandLine.arguments
         let argCount = CommandLine.arguments.count
-        // do some err handling w argCount later 
-
-        // if args arent specified do a loop testing cache levels 
 
         guard argCount == 4 || argCount == 1 else {
             print("Invalid amount of arguments. Use no arguments to test each cache level or  Usage: \(args[0]) <matrix 1 height> <matrix 2 width> <shared matrix dimension (m1 width / m2 height)>")
             return
         }
 
-
+        // if args are not specified, a test for all cache levels is ran
         if argCount == 1 {
             guard let caches = get_caches() else {
                 print("Error: Unable to obtain caches")
@@ -180,10 +213,13 @@ struct MyProgram {
                 num_elements_prev = num_elements
                 let base = sqrt(Double(num_elements) / 3.0)
                 let outer1 = max(1, Int32((base * 1.5).rounded()))
-                let outer2 = max(1, Int32((base / 1.5).rounded()))
-                let inner = max(1, (num_elements - (outer1 * outer2)) / (outer1 + outer2))
-                // total used by the three matrices: (o1 * o2) + inner(o1 + o2)
-                
+
+                let rawOuter2 = max(4, Int32((base / 1.5).rounded()))
+                let outer2 = (rawOuter2 / 4) * 4
+
+                let remainingElements = max(0, num_elements - outer1 * outer2)
+                let inner = max(1, remainingElements / (outer1 + outer2))
+
                 time_tests(outer1: outer1, outer2: outer2, inner: inner, cacheName: cache.name)
             }
 
