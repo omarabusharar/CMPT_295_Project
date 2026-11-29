@@ -76,57 +76,130 @@ struct MyProgram {
         let output: UnsafeMutablePointer<Double> = .allocate(capacity: Int(outer1) * Int(outer2));
 
         let time_s = time_it_core(name, function: {
-            matrix_multiplication_c(array1, array2, output, outer1, outer2, inner)
+            function(array1, array2, output, outer1, outer2, inner)
         }) 
         return output
     }
 
-    
+    // will return L1d, L2, L3, (size in bytes)
+    static func get_caches() -> [(name: String, size: Int)]? {
+         var L1: Int = 0
+         var L2: Int = 0
+         var L3: Int = 0
+         var len = MemoryLayout<Int>.size
 
-    static func main() {
-        let args = CommandLine.arguments
-        let argCount = CommandLine.arguments.count
-        // do some err handling w argCount later 
+        
+         var result = sysctlbyname("hw.l1dcachesize", &L1, &len, nil, 0)
+         guard result == 0 else {
+            return nil
+         }
+         result = sysctlbyname("hw.l2cachesize", &L2, &len, nil, 0)
+          guard result == 0 else {
+            return nil
+         }
+         result = sysctlbyname("hw.l3cachesize", &L3, &len, nil, 0)
+         guard result == 0 else {
+            return nil
+         }
+        
+         return [("L1d", L1), ("L2", L2), ("L3", L3), ("RAM", L3 * 2)]
+    }
 
-
-        guard argCount > 3, let outer1: Int32 = Int32(args[1]), let outer2: Int32 = Int32(args[2]), let inner: Int32 = Int32(args[3]) else {
-            print("Invalid arguments. Usage: \(args[0]) <matrix 1 height> <matrix 2 width> <shared matrix dimension (m1 width / m2 height)>")
-            return
-        }
-       
+    static func warm_up() {
         print("Warming Up...")
         for index in 0..<3 {
-            let warm1 = create_matrix_swift(width: 3200, height: 800)
-            let warm2 = create_matrix_swift(width: 800, height: 3200)
-            _ = matrixMult(warm1, warm2) 
+            let warm1 = create_matrix_swift(width: 600, height: 800)
+            let warm2 = create_matrix_swift(width: 800, height: 600)
+            _ = matrix_multiplication(warm1, warm2) 
             
             // the reference implementaiton is heavy compared to mine
             // i find that running it 3 times kicks CPU into the woken up state (albeit slow on my computer but thats a 6th gen intel)
             print("Round \(index + 1)")
         }
-        print("\nMatrix Muiltiplication Testing...")
+    }
+
+    static func time_tests(outer1: Int32, outer2: Int32, inner: Int32, cacheName: String? = nil) {
         // Swift implementations use 2D Array
-        let swift_array1 = create_matrix_swift(width: outer1, height: inner)
-        let swift_array2 = create_matrix_swift(width: inner, height: outer2)
+        let swift_array1 = create_matrix_swift(width: inner, height: outer1)
+        let swift_array2 = create_matrix_swift(width: outer2, height: inner)
 
         // Assembly and C implementations use a flat array
         let ptr_array1: UnsafeMutablePointer<Double> = create_matrix_asmc(width: outer1, height: inner)
         let ptr_array2: UnsafeMutablePointer<Double> = create_matrix_asmc(width: inner, height: outer2)
-
-        print("(\(outer1) x \(inner)) x (\(inner) x \(outer2))")
-        _ = time_it_swift("Mine Swift", matrix_multiplication, swift_array1, swift_array2)
+        
+        print("\(cacheName == nil ? "" : "\(cacheName!) - ")(\(outer1) x \(inner)) x (\(inner) x \(outer2))")
+        
         _ = time_it_swift("Mine Swift", matrix_multiplication, swift_array1, swift_array2)
         _ = time_it_swift("Rosetta Code Swift", matrixMult, swift_array1, swift_array2)
         _ = time_it_asmc("Mine C", matrix_multiplication_c, ptr_array1, ptr_array2, outer1: outer1, outer2: outer2, inner: inner)
        
         // rosetta code c implementation uses unique order so it needs its own special timing
         let rcc_output: UnsafeMutablePointer<Double> = .allocate(capacity: Int(outer1) * Int(outer2));
-        time_it_core("Rosetta Code C", function: {
-            matrix_multiplication_c_rc(outer1, outer2, inner, ptr_array1, ptr_array2, rcc_output)
+        _ = time_it_core("Rosetta Code C", function: {
+            matrix_multiplication_c_rc(outer1, inner, outer2, ptr_array1, ptr_array2, rcc_output)
         })
-       
+ 
+
         _ = time_it_asmc("Mine Basic Assembly", matrix_multiplication_asm_basic, ptr_array1, ptr_array2, outer1: outer1, outer2: outer2, inner: inner)
         _ = time_it_asmc("Mine SIMD", matrix_multiplication_asm_simd, ptr_array1, ptr_array2, outer1: outer1, outer2: outer2, inner: inner)
+
+        free(ptr_array1)
+        free(ptr_array2)
         return
+    }
+
+    static func main() {
+        let args = CommandLine.arguments
+        let argCount = CommandLine.arguments.count
+        // do some err handling w argCount later 
+
+        // if args arent specified do a loop testing cache levels 
+
+        guard argCount == 4 || argCount == 1 else {
+            print("Invalid amount of arguments. Use no arguments to test each cache level or  Usage: \(args[0]) <matrix 1 height> <matrix 2 width> <shared matrix dimension (m1 width / m2 height)>")
+            return
+        }
+
+
+        if argCount == 1 {
+            guard let caches = get_caches() else {
+                print("Error: Unable to obtain caches")
+                return 
+            }
+
+            // swift can be very slow with large loops unoptimized, so i skip warm_up when debugging
+            #if !DEBUG
+            warm_up()
+            #endif
+
+            var num_elements_prev: Int32 = 0
+            for cache in caches {
+                let doubleStride = Double(MemoryLayout<Double>.stride)
+                let scaledCache = Double(cache.size) * 0.8
+                let num_elements: Int32 = num_elements_prev + Int32((scaledCache / doubleStride)) // aim for 80% of cache to ensure its inside it
+                num_elements_prev = num_elements
+                let base = sqrt(Double(num_elements) / 3.0)
+                let outer1 = max(1, Int32((base * 1.5).rounded()))
+                let outer2 = max(1, Int32((base / 1.5).rounded()))
+                let inner = max(1, (num_elements - (outer1 * outer2)) / (outer1 + outer2))
+                // total used by the three matrices: (o1 * o2) + inner(o1 + o2)
+                
+                time_tests(outer1: outer1, outer2: outer2, inner: inner, cacheName: cache.name)
+            }
+
+
+        } else {
+            // I make it check Int32 here to avoid overflow + maintain consistency with the default of C implementations
+            guard argCount == 4, let outer1: Int32 = Int32(args[1]), let outer2: Int32 = Int32(args[2]), let inner: Int32 = Int32(args[3]) else {
+                print("Invalid arguments. Usage: \(args[0]) <matrix 1 height> <matrix 2 width> <shared matrix dimension (m1 width / m2 height)>")
+                return
+            }
+
+            #if !DEBUG
+            warm_up()
+            #endif
+            time_tests(outer1: outer1, outer2: outer2, inner: inner)
+
+        }  
     }
 }
