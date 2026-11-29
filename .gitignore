@@ -14,21 +14,3 @@
 .vscode
 .build 
 # this is for swift, found that autocomplete needs build and not just swiftc (compile)
-.gitignore
-Package.swift
-assembly/basic.S
-assembly/matrix.h
-assembly/simd.S
-assembly/timing.c
-c/rosetta_code.c
-Sources/C_ASM/basic.S
-Sources/C_ASM/mine.c
-Sources/C_ASM/rosetta_code.c
-Sources/C_ASM/simd.S
-Sources/C_ASM/include/matrix.h
-Sources/Swift/mine.swift
-Sources/Swift/rosetta_code.swift
-Sources/Swift/testing.swift
-swift/mine.swift
-swift/rosetta_code.swift
-swift/testing.swift
