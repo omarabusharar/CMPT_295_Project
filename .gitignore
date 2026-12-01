@@ -15,5 +15,8 @@
 .build 
 # this is for swift, found that autocomplete needs build and not just swiftc (compile)
 
+*.trace
+# Used Xcode Instruments to sub for perf (filesize too big for 10 trials, 1.62 gigs)
+
 test_results 
 # for now
