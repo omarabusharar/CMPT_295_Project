@@ -193,7 +193,7 @@ struct MyProgram {
         free(output)
     }
 
-    static func time_tests(outer1: Int32, outer2: Int32, inner: Int32, cacheName: String? = nil) {
+    static func time_tests(outer1: Int32, outer2: Int32, inner: Int32, cacheName: String? = nil, date: Date = .now) {
         // Swift implementations use 2D Array
         let array_2d_1 = create_matrix_2d(width: inner, height: outer1)
         let array_2d_2 = create_matrix_2d(width: outer2, height: inner)
@@ -213,9 +213,11 @@ struct MyProgram {
        
         // rosetta code c implementation uses unique order so it needs its own special timing
         let rcc_output: UnsafeMutablePointer<Double> = .allocate(capacity: Int(outer1) * Int(outer2));
-        let rcc_time = time_it_core(.c_rosetta, function: {
+        var rcc_time = time_it_core(.c_rosetta, function: {
             matrix_multiplication_c_rc(outer1, inner, outer2, array_ptr_1, array_ptr_2, rcc_output)
         }, use_ns)
+        rcc_time.width = Int(outer1)
+        rcc_time.height = Int(outer2)
  
         let asm_basic = time_it_asmc(FunctionType.asm_basic, matrix_multiplication_asm_basic, array_ptr_1, array_ptr_2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
         let asm_simd = time_it_asmc(.asm_simd, matrix_multiplication_asm_simd, array_ptr_1, array_ptr_2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
@@ -227,7 +229,7 @@ struct MyProgram {
         free(array_ptr_1)
         free(array_ptr_2)
 
-        let results = [
+        let results: [TimeResult] = [
             swift_2d.result,
             swift_1d.result,
             swift_ptr.result,
@@ -237,7 +239,7 @@ struct MyProgram {
             asm_basic.result,
             asm_simd.result
         ]
-        export_csv(results: results, cacheName: cacheName)
+        export_csv(results: results, cacheName: cacheName, date: date)
 
     }
 
@@ -274,35 +276,48 @@ struct MyProgram {
     }
 
     // want to export this to a table to do plots and stuff
-    static func export_csv(results: [TimeResult], cacheName: String? = nil) {
+    static func export_csv(results: [TimeResult], cacheName: String? = nil, date: Date = .now) {
         guard !results.isEmpty else {
             return
         }
-        var csv_data: String = "Name, Time (s), Result Width x Height, Cache Level"
-
+    
+        let date = date.formatted(date: .numeric, time: .shortened) 
+        var csv_data: String = ""
+        let directoryURL = URL(fileURLWithPath: "test_results/\(date)/", isDirectory: true)
+        do {
+                try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true, attributes: nil)
+        } catch {
+                print("Failed to create directory: \(error.localizedDescription)")
+        }
         for result in results {
-            let output: String = "\n\(result.type.rawValue),\(String(result.time)),\(result.width) x \(result.height), \(result.cache_level)"
+            let output: String = "\n\(result.type.rawValue),\(String(result.time)),\(result.width) x \(result.height), \((cacheName ?? "nil"))"
             csv_data.append(output)
         }
-     
-            let date = Date.now.formatted(date: .numeric, time: .shortened) 
-            let directoryURL = URL(fileURLWithPath: "test_results/\(date)/", isDirectory: true)
-
-            do {
-                try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true, attributes: nil)
-            } catch {
-                print("Failed to create directory: \(error.localizedDescription)")
-            }
+           
+            
             var fileURL: URL = directoryURL
-            if let cacheName {
-                fileURL.appendPathComponent("\(cacheName).csv")
+            if cacheName != nil {
+                fileURL.appendPathComponent("results.csv") // initially had it broken by cache lvl to seperate files but easier to keep it all in one
             } else {
                 let width = results[0].width
                 let height = results[0].height
                 fileURL.appendPathComponent("\(width) by \(height).csv")
             }
            do {
-             try csv_data.write(to: fileURL, atomically: false, encoding: .utf8)
+            if  FileManager.default.fileExists(atPath: fileURL.path) {
+                // append to existing file
+                let fileHandle = try FileHandle(forWritingTo: fileURL)
+                try fileHandle.seekToEnd()
+                let encoded_data = csv_data.data(using: .utf8)
+
+                if let encoded_data {
+                     try fileHandle.write(contentsOf: encoded_data)
+                }
+               
+            } else {
+                csv_data = "Name, Time (s), Result Width x Height, Cache Level" + csv_data
+                try csv_data.write(to: fileURL, atomically: false, encoding: .utf8) 
+            }
             } catch {
                 print("Error: Unable to Export to File (\(error))")
             }
@@ -317,7 +332,7 @@ struct MyProgram {
             print("Invalid amount of arguments. Use no arguments to test each cache level or  Usage: \(args[0]) <matrix 1 height> <matrix 2 width> <shared matrix dimension (m1 width / m2 height)>")
             return
         }
-
+        let date = Date.now
         // if args are not specified, a test for all cache levels is ran
         if argCount == 1 {
             guard let caches = get_caches() else {
@@ -345,7 +360,7 @@ struct MyProgram {
                 let remainingElements = max(0, num_elements - outer1 * outer2)
                 let inner = max(1, remainingElements / (outer1 + outer2))
 
-                time_tests(outer1: outer1, outer2: outer2, inner: inner, cacheName: cache.name)
+                time_tests(outer1: outer1, outer2: outer2, inner: inner, cacheName: cache.name, date: date)
             }
 
 
@@ -359,7 +374,7 @@ struct MyProgram {
             #if !DEBUG
             warm_up()
             #endif
-            time_tests(outer1: outer1, outer2: outer2, inner: inner)
+            time_tests(outer1: outer1, outer2: outer2, inner: inner, date: date)
 
         }  
     }
