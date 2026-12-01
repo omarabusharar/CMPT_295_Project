@@ -127,14 +127,63 @@ struct MyProgram {
     static func warm_up() {
         print("Warming Up...")
         for index in 0..<3 {
-            let warm1 = create_matrix_2d(width: 600, height: 800)
-            let warm2 = create_matrix_2d(width: 800, height: 600)
-            _ = matrix_multiplication(warm1, warm2) 
-            
-            // the reference implementaiton is heavy compared to mine
+            warm_up_randomizer(length: 3)
             // i find that running it 3 times kicks CPU into the woken up state (albeit slow on my computer but thats a 6th gen intel)
             print("Round \(index + 1)")
         }
+    }
+
+    // when length == nil all are ran through, if set to 
+    static func warm_up_randomizer(length: Int? = nil, outer: Int32 = 600, inner: Int32 = 800) {
+        var avaliableCases: [FunctionType] =  FunctionType.allCases
+        var experiencedCases: [FunctionType] = []
+
+        var condition: Bool {
+            if let length {
+                return experiencedCases.count < length
+            }
+            return avaliableCases.count != 0
+        }
+
+
+        let warm1_1d = create_matrix_1d(width: outer, height: inner)
+        let warm2_1d = create_matrix_1d(width: inner, height: outer)
+        let warm1_2d = create_matrix_2d(width: outer, height: inner)
+        let warm2_2d = create_matrix_2d(width: inner, height: outer)
+        let warm1_ptr = create_matrix_asmc(width: outer, height: inner)
+        let warm2_ptr = create_matrix_asmc(width: inner, height: outer)
+        // in this case we dont really care about output so its fine if it gets overwritten
+        let output: UnsafeMutablePointer<Double> = .allocate(capacity: Int(outer * outer));
+        while condition {
+            let type: FunctionType = avaliableCases.randomElement() ?? .swift_2d
+
+            avaliableCases.removeAll(where: {
+                $0 == type
+            })
+            experiencedCases.append(type)
+            switch type { 
+                case .asm_basic: 
+                    matrix_multiplication_asm_basic(warm1_ptr, warm2_ptr, output, outer, outer, inner)
+                case .asm_simd:
+                    matrix_multiplication_asm_simd(warm1_ptr, warm2_ptr, output, outer, outer, inner)
+                case .c_mine: 
+                    matrix_multiplication_c(warm1_ptr, warm2_ptr, output, outer, outer, inner)
+                case .c_rosetta:
+                    matrix_multiplication_c_rc(outer, inner, outer, warm1_ptr, warm2_ptr, output)
+                case .swift_1d:
+                    _ = matrix_multiplication_flat(warm1_1d, warm2_1d, outer1: outer, outer2: outer, inner: inner)
+                case .swift_2d: 
+                    _ = matrix_multiplication(warm1_2d, warm2_2d)
+                case .swift_ptr: 
+                    matrix_multiplication_ptr(warm1_ptr, warm2_ptr, output, outer1: outer, outer2: outer, inner: inner)
+                case .swift_rosetta: 
+                   _ = matrix_multiplication_rc(warm1_2d, warm2_2d)
+            }
+        }
+       
+        free(warm1_ptr)
+        free(warm2_ptr)
+        free(output)
     }
 
     static func time_tests(outer1: Int32, outer2: Int32, inner: Int32, cacheName: String? = nil) {
@@ -144,31 +193,31 @@ struct MyProgram {
         let array_1d_1 = create_matrix_1d(width: inner, height: outer1)
         let array_1d_2 = create_matrix_1d(width: outer2, height: inner)
         // Assembly and C implementations use a flat array
-        let ptr_array1: UnsafeMutablePointer<Double> = create_matrix_asmc(width: inner, height: outer1)
-        let ptr_array2: UnsafeMutablePointer<Double> = create_matrix_asmc(width: outer2, height: inner)
+        let array_ptr_1: UnsafeMutablePointer<Double> = create_matrix_asmc(width: inner, height: outer1)
+        let array_ptr_2: UnsafeMutablePointer<Double> = create_matrix_asmc(width: outer2, height: inner)
         
         print("\(cacheName == nil ? "" : "\(cacheName!) - ")(\(outer1) x \(inner)) x (\(inner) x \(outer2))")
         let use_ns: Bool = (cacheName == "L2" || cacheName == "L1d")
         let swift_2d = time_it_swift_2d("2D Swift", matrix_multiplication, array_2d_1, array_2d_2, use_ns)
         let swift_1d = time_it_swift_1d("1D Swift", matrix_multiplication_flat, array_1d_1, array_1d_2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
-        let swift_ptr = time_it_asmc("Pointer Swift", matrix_multiplication_ptr, ptr_array1, ptr_array2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
-        let swift_rc = time_it_swift_2d("Rosetta Code Swift", matrixMult, array_2d_1, array_2d_2, use_ns)
-        let c_mine = time_it_asmc("Mine C", matrix_multiplication_c, ptr_array1, ptr_array2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
+        let swift_ptr = time_it_asmc("Pointer Swift", matrix_multiplication_ptr, array_ptr_1, array_ptr_2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
+        let swift_rc = time_it_swift_2d("Rosetta Code Swift", matrix_multiplication_rc, array_2d_1, array_2d_2, use_ns)
+        let c_mine = time_it_asmc("Mine C", matrix_multiplication_c, array_ptr_1, array_ptr_2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
        
         // rosetta code c implementation uses unique order so it needs its own special timing
         let rcc_output: UnsafeMutablePointer<Double> = .allocate(capacity: Int(outer1) * Int(outer2));
         let rcc_time = time_it_core("Rosetta Code C", function: {
-            matrix_multiplication_c_rc(outer1, inner, outer2, ptr_array1, ptr_array2, rcc_output)
+            matrix_multiplication_c_rc(outer1, inner, outer2, array_ptr_1, array_ptr_2, rcc_output)
         }, use_ns)
  
-        let asm_basic = time_it_asmc("Basic Assembly", matrix_multiplication_asm_basic, ptr_array1, ptr_array2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
-        let asm_simd = time_it_asmc("SIMD Assembly", matrix_multiplication_asm_simd, ptr_array1, ptr_array2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
+        let asm_basic = time_it_asmc("Basic Assembly", matrix_multiplication_asm_basic, array_ptr_1, array_ptr_2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
+        let asm_simd = time_it_asmc("SIMD Assembly", matrix_multiplication_asm_simd, array_ptr_1, array_ptr_2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
        
         if verifcation(matrices_2d: [swift_2d, swift_rc], matrices_1d: [swift_1d], matrices_ptr: [swift_ptr, c_mine, asm_basic, asm_simd, (name: "Rosetta Code C", output: rcc_output, time: rcc_time)]) {
             print("All matrices verified equal.")
         }
-        free(ptr_array1)
-        free(ptr_array2)
+        free(array_ptr_1)
+        free(array_ptr_2)
         return
     }
 

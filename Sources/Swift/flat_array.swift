@@ -2,7 +2,7 @@
 
 import Foundation
 
-func matrix_multiplication_flat(input1: Array<Double>, input2: Array<Double>, outer1: Int32, outer2: Int32, inner: Int32) -> [Double] {
+func matrix_multiplication_flat(_ input1: Array<Double>, _ input2: Array<Double>, outer1: Int32, outer2: Int32, inner: Int32) -> [Double] {
 
     // input1 is outer1 x inner
     // input2 is inner x outer2

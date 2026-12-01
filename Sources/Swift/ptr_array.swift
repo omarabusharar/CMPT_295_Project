@@ -2,7 +2,7 @@ import Foundation
 
 // the code here will perform more C-like in terms of memory access to see 
 // if similar performacne can be achieved and what factors contribute to said performance
-func matrix_multiplication_ptr(input1: UnsafeMutablePointer<Double>?, input2: UnsafeMutablePointer<Double>?, output: UnsafeMutablePointer<Double>?, outer1: Int32, outer2: Int32, inner: Int32) {
+func matrix_multiplication_ptr(_ input1: UnsafeMutablePointer<Double>?, _ input2: UnsafeMutablePointer<Double>?, _ output: UnsafeMutablePointer<Double>?, _  outer1: Int32, _ outer2: Int32, _ inner: Int32) {
     guard let input1, let input2, let output else {
         return
     }
