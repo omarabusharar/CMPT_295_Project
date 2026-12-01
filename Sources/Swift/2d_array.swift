@@ -9,6 +9,7 @@ func matrix_multiplication(_ input1: Array<Array<Double>>, _ input2: Array<Array
         guard input1Height > 0, input2Height > 0 else {
             return [[]]
         }
+        
         let input1Width = input1[0].count
         let resultHeight = input1Height
         let resultWidth = input2[0].count

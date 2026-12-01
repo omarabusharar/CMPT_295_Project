@@ -15,7 +15,7 @@ struct MyProgram {
     }
 
    // reduced the randomness to make testing across languages easier
-   static func create_matrix_swift(width: Int32, height: Int32) -> Array<Array<Double>> {
+   static func create_matrix_2d(width: Int32, height: Int32) -> Array<Array<Double>> {
 
     guard width > 0, height > 0 else {
         return []
@@ -33,11 +33,21 @@ struct MyProgram {
     return array
    }
 
+   static func create_matrix_1d(width: Int32, height: Int32) -> Array<Double> {
+        let size: Int = Int(width * height)
+        var output: Array<Double> = Array<Double>(repeating: 0.0, count: size)
+        for row in 0..<height {
+            for col in 0..<width {
+                output[Int(row * width + col)] = Double(row * col) / 10.0
+            }
+        }
+        return output
+   }
 
    static func create_matrix_asmc(width: Int32, height: Int32) -> UnsafeMutablePointer<Double> {
         let size: Int = Int(width * height)
         let pointer: UnsafeMutablePointer<Double> = .allocate(capacity: size)
-         for row in 0..<height {
+        for row in 0..<height {
             for col in 0..<width {
                 pointer[Int(row * width + col)] = Double(row * col) / 10.0
             }
@@ -63,13 +73,21 @@ struct MyProgram {
 
 
     // outputs matrix if needed as well as time in seconds
-    static func time_it_swift(_ name: String, _ function: (Array<Array<Double>>, Array<Array<Double>>) -> Array<Array<Double>>, _ array1: Array<Array<Double>>, _ array2: Array<Array<Double>>, _ use_ns: Bool = false) -> (name: String, output: Array<Array<Double>>, time: Double) {   
+    static func time_it_swift_2d(_ name: String, _ function: (Array<Array<Double>>, Array<Array<Double>>) -> Array<Array<Double>>, _ array1: Array<Array<Double>>, _ array2: Array<Array<Double>>, _ use_ns: Bool = false) -> (name: String, output: Array<Array<Double>>, time: Double) {   
         var output: [[Double]] = [[]]
 
         let time_s = time_it_core(name, function: {
             output = function(array1, array2)
         }, use_ns)
-       
+        return (name, output, time_s)
+    }
+
+    static func time_it_swift_1d(_ name: String, _ function: (Array<Double>, Array<Double>, Int32, Int32, Int32) -> Array<Double>,_ array1:Array<Double>, _ array2: Array<Double>, outer1: Int32, outer2: Int32, inner: Int32, _ use_ns: Bool = false) -> (name: String, output: Array<Double>, time: Double) {
+        var output: Array<Double> = []
+
+        let time_s = time_it_core(name, function: {
+           output = function(array1, array2, outer1, outer2, inner)
+        }, use_ns) 
         return (name, output, time_s)
     }
 
@@ -109,8 +127,8 @@ struct MyProgram {
     static func warm_up() {
         print("Warming Up...")
         for index in 0..<3 {
-            let warm1 = create_matrix_swift(width: 600, height: 800)
-            let warm2 = create_matrix_swift(width: 800, height: 600)
+            let warm1 = create_matrix_2d(width: 600, height: 800)
+            let warm2 = create_matrix_2d(width: 800, height: 600)
             _ = matrix_multiplication(warm1, warm2) 
             
             // the reference implementaiton is heavy compared to mine
@@ -121,18 +139,21 @@ struct MyProgram {
 
     static func time_tests(outer1: Int32, outer2: Int32, inner: Int32, cacheName: String? = nil) {
         // Swift implementations use 2D Array
-        let swift_array1 = create_matrix_swift(width: inner, height: outer1)
-        let swift_array2 = create_matrix_swift(width: outer2, height: inner)
-
+        let array_2d_1 = create_matrix_2d(width: inner, height: outer1)
+        let array_2d_2 = create_matrix_2d(width: outer2, height: inner)
+        let array_1d_1 = create_matrix_1d(width: inner, height: outer1)
+        let array_1d_2 = create_matrix_1d(width: outer2, height: inner)
         // Assembly and C implementations use a flat array
         let ptr_array1: UnsafeMutablePointer<Double> = create_matrix_asmc(width: inner, height: outer1)
         let ptr_array2: UnsafeMutablePointer<Double> = create_matrix_asmc(width: outer2, height: inner)
         
         print("\(cacheName == nil ? "" : "\(cacheName!) - ")(\(outer1) x \(inner)) x (\(inner) x \(outer2))")
         let use_ns: Bool = (cacheName == "L2" || cacheName == "L1d")
-        let mine_swift = time_it_swift("Mine Swift", matrix_multiplication, swift_array1, swift_array2, use_ns)
-        let rc_swift = time_it_swift("Rosetta Code Swift", matrixMult, swift_array1, swift_array2, use_ns)
-        let mine_c = time_it_asmc("Mine C", matrix_multiplication_c, ptr_array1, ptr_array2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
+        let swift_2d = time_it_swift_2d("2D Swift", matrix_multiplication, array_2d_1, array_2d_2, use_ns)
+        let swift_1d = time_it_swift_1d("1D Swift", matrix_multiplication_flat, array_1d_1, array_1d_2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
+        let swift_ptr = time_it_asmc("Pointer Swift", matrix_multiplication_ptr, ptr_array1, ptr_array2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
+        let swift_rc = time_it_swift_2d("Rosetta Code Swift", matrixMult, array_2d_1, array_2d_2, use_ns)
+        let c_mine = time_it_asmc("Mine C", matrix_multiplication_c, ptr_array1, ptr_array2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
        
         // rosetta code c implementation uses unique order so it needs its own special timing
         let rcc_output: UnsafeMutablePointer<Double> = .allocate(capacity: Int(outer1) * Int(outer2));
@@ -140,10 +161,10 @@ struct MyProgram {
             matrix_multiplication_c_rc(outer1, inner, outer2, ptr_array1, ptr_array2, rcc_output)
         }, use_ns)
  
-        let mine_basic = time_it_asmc("Mine Basic Assembly", matrix_multiplication_asm_basic, ptr_array1, ptr_array2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
-        let mine_simd = time_it_asmc("Mine SIMD", matrix_multiplication_asm_simd, ptr_array1, ptr_array2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
+        let asm_basic = time_it_asmc("Basic Assembly", matrix_multiplication_asm_basic, ptr_array1, ptr_array2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
+        let asm_simd = time_it_asmc("SIMD Assembly", matrix_multiplication_asm_simd, ptr_array1, ptr_array2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
        
-        if verifcation(matrices_swift: [mine_swift, rc_swift], matrices_c: [mine_c, mine_basic, mine_simd, (name: "Rosetta Code C", output: rcc_output, time: rcc_time)]) {
+        if verifcation(matrices_2d: [swift_2d, swift_rc], matrices_1d: [swift_1d], matrices_ptr: [swift_ptr, c_mine, asm_basic, asm_simd, (name: "Rosetta Code C", output: rcc_output, time: rcc_time)]) {
             print("All matrices verified equal.")
         }
         free(ptr_array1)
@@ -152,21 +173,25 @@ struct MyProgram {
     }
 
     // returns true of all pass
-    static func verifcation(matrices_swift: [(name: String, output: [[Double]], time: Double)], matrices_c: [(name: String, output: UnsafeMutablePointer<Double>, time: Double)]) -> Bool {
-        guard matrices_swift.isEmpty == false, matrices_swift.first!.output.isEmpty == false  else {
+    static func verifcation(matrices_2d: [(name: String, output: [[Double]], time: Double)], matrices_1d: [(name: String, output: [Double], time: Double)], matrices_ptr: [(name: String, output: UnsafeMutablePointer<Double>, time: Double)]) -> Bool {
+        guard matrices_2d.isEmpty == false, matrices_2d.first!.output.isEmpty == false  else {
             print("Verification: Swift Arrays are empty")
             return false
         }
-       let rows = matrices_swift.first!.output.count // rows
-       let cols = matrices_swift.first!.output[0].count // rows
+       let rows = matrices_2d.first!.output.count // rows
+       let cols = matrices_2d.first!.output[0].count // rows
        for i in 0..<rows {
             for j in 0..<cols {
                 // get values from swift array first
-                var array: [(name: String, number: Double)] = matrices_swift.map({
+                var array: [(name: String, number: Double)] = matrices_2d.map({
                     (name: $0.name, number: $0.output[i][j])
                 })
 
-                for matrix in matrices_c {
+                for matrix in matrices_ptr {
+                    array.append((name: matrix.name, number: matrix.output[i * cols + j]))
+                }
+
+                for matrix in matrices_1d {
                     array.append((name: matrix.name, number: matrix.output[i * cols + j]))
                 }
 
