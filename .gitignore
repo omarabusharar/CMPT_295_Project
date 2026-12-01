@@ -14,3 +14,6 @@
 .vscode
 .build 
 # this is for swift, found that autocomplete needs build and not just swiftc (compile)
+
+test_results 
+# for now

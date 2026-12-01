@@ -6,7 +6,7 @@ import C_ASM
 // i decided to test both in one program
 @main
 struct MyProgram {
- static func print_matrix_swift(_ matrix: Array<Array<Double>>) {
+    static func print_matrix_swift(_ matrix: Array<Array<Double>>) {
         for row in matrix {
             let formattedRow = row.map { String($0) }.joined(separator: " ")
             print("[\(formattedRow)]")
@@ -22,6 +22,7 @@ struct MyProgram {
     }
     let widthInt = Int(width)
     let heightInt = Int(height)
+    
 
     var array: [[Double]] = .init(repeating: .init(repeating: 0, count: widthInt), count: heightInt)
     for row in 0..<heightInt {
@@ -56,48 +57,54 @@ struct MyProgram {
    }
 
    // returns time in seconds
-   static func time_it_core(_ name: String, function: () -> Void, _ use_ns: Bool = false) -> Double {
+   static func time_it_core(_ type: FunctionType, function: () -> Void, _ use_ns: Bool = false) -> TimeResult {
         let start = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
         function()
         let end = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
         let time_ns: Double = (Double) (end - start)   
         let time_s: Double = time_ns * (1e-9) // in seconds
         if use_ns {
-            print("\(name) done in \(String(format: "%.4f", time_ns)) nanoseconds.")
+            print("\(type) done in \(String(format: "%.4f", time_ns)) nanoseconds.")
         } else {
-             print("\(name) done in \(String(format: "%.4f", time_s)) seconds.")
+             print("\(type) done in \(String(format: "%.4f", time_s)) seconds.")
         }
-
-        return time_s
+        let result = TimeResult(type: type, time: time_s, cache_level: "", width: 0, height: 0)
+        return result
    } 
 
 
     // outputs matrix if needed as well as time in seconds
-    static func time_it_swift_2d(_ name: String, _ function: (Array<Array<Double>>, Array<Array<Double>>) -> Array<Array<Double>>, _ array1: Array<Array<Double>>, _ array2: Array<Array<Double>>, _ use_ns: Bool = false) -> (name: String, output: Array<Array<Double>>, time: Double) {   
+    static func time_it_swift_2d(_ type: FunctionType, _ function: (Array<Array<Double>>, Array<Array<Double>>) -> Array<Array<Double>>, _ array1: Array<Array<Double>>, _ array2: Array<Array<Double>>, _ use_ns: Bool = false) -> (result: TimeResult, matrix: [[Double]]) {   
         var output: [[Double]] = [[]]
 
-        let time_s = time_it_core(name, function: {
+        var result = time_it_core(type, function: {
             output = function(array1, array2)
         }, use_ns)
-        return (name, output, time_s)
+        result.width = array2[0].count
+        result.height = array1.count
+        return (result, output)
     }
 
-    static func time_it_swift_1d(_ name: String, _ function: (Array<Double>, Array<Double>, Int32, Int32, Int32) -> Array<Double>,_ array1:Array<Double>, _ array2: Array<Double>, outer1: Int32, outer2: Int32, inner: Int32, _ use_ns: Bool = false) -> (name: String, output: Array<Double>, time: Double) {
+    static func time_it_swift_1d(_ type: FunctionType, _ function: (Array<Double>, Array<Double>, Int32, Int32, Int32) -> Array<Double>,_ array1:Array<Double>, _ array2: Array<Double>, outer1: Int32, outer2: Int32, inner: Int32, _ use_ns: Bool = false) -> (result: TimeResult, matrix: [Double]) {
         var output: Array<Double> = []
 
-        let time_s = time_it_core(name, function: {
+        var result = time_it_core(type, function: {
            output = function(array1, array2, outer1, outer2, inner)
         }, use_ns) 
-        return (name, output, time_s)
+        result.width = Int(outer2)
+        result.height = Int(outer1)
+        return (result, output)
     }
 
-    static func time_it_asmc(_ name: String, _ function: (UnsafeMutablePointer<Double>?, UnsafeMutablePointer<Double>?, UnsafeMutablePointer<Double>?, Int32, Int32, Int32) -> Void,_ array1: UnsafeMutablePointer<Double>, _ array2: UnsafeMutablePointer<Double>, outer1: Int32, outer2: Int32, inner: Int32, _ use_ns: Bool = false) -> (name: String, output: UnsafeMutablePointer<Double>, time: Double) {
+    static func time_it_asmc(_ type: FunctionType, _ function: (UnsafeMutablePointer<Double>?, UnsafeMutablePointer<Double>?, UnsafeMutablePointer<Double>?, Int32, Int32, Int32) -> Void,_ array1: UnsafeMutablePointer<Double>, _ array2: UnsafeMutablePointer<Double>, outer1: Int32, outer2: Int32, inner: Int32, _ use_ns: Bool = false) -> (result: TimeResult, matrix: UnsafeMutablePointer<Double>) {
         let output: UnsafeMutablePointer<Double> = .allocate(capacity: Int(outer1) * Int(outer2));
 
-        let time_s = time_it_core(name, function: {
+        var result = time_it_core(type, function: {
             function(array1, array2, output, outer1, outer2, inner)
         }, use_ns) 
-        return (name, output, time_s)
+        result.width = Int(outer2)
+        result.height = Int(outer1)
+        return (result, output)
     }
 
     // will return L1d, L2, L3, (size in bytes)
@@ -121,7 +128,7 @@ struct MyProgram {
             return nil
          }
         
-         return [("L1d", L1), ("L2", L2), ("L3", L3), ("RAM", L3 * 2)]
+         return [("L1d", L1), ("L2", L2), ("L3", L3), ("~50% in RAM", L3 * 2), ("~75% in RAM", L3 * 4)]
     }
 
     static func warm_up() {
@@ -175,7 +182,7 @@ struct MyProgram {
                 case .swift_2d: 
                     _ = matrix_multiplication(warm1_2d, warm2_2d)
                 case .swift_ptr: 
-                    matrix_multiplication_ptr(warm1_ptr, warm2_ptr, output, outer1: outer, outer2: outer, inner: inner)
+                    matrix_multiplication_ptr(warm1_ptr, warm2_ptr, output, outer, outer, inner)
                 case .swift_rosetta: 
                    _ = matrix_multiplication_rc(warm1_2d, warm2_2d)
             }
@@ -198,64 +205,108 @@ struct MyProgram {
         
         print("\(cacheName == nil ? "" : "\(cacheName!) - ")(\(outer1) x \(inner)) x (\(inner) x \(outer2))")
         let use_ns: Bool = (cacheName == "L2" || cacheName == "L1d")
-        let swift_2d = time_it_swift_2d("2D Swift", matrix_multiplication, array_2d_1, array_2d_2, use_ns)
-        let swift_1d = time_it_swift_1d("1D Swift", matrix_multiplication_flat, array_1d_1, array_1d_2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
-        let swift_ptr = time_it_asmc("Pointer Swift", matrix_multiplication_ptr, array_ptr_1, array_ptr_2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
-        let swift_rc = time_it_swift_2d("Rosetta Code Swift", matrix_multiplication_rc, array_2d_1, array_2d_2, use_ns)
-        let c_mine = time_it_asmc("Mine C", matrix_multiplication_c, array_ptr_1, array_ptr_2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
+        let swift_2d = time_it_swift_2d(.swift_2d, matrix_multiplication, array_2d_1, array_2d_2, use_ns)
+        let swift_1d = time_it_swift_1d(.swift_1d, matrix_multiplication_flat, array_1d_1, array_1d_2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
+        let swift_ptr = time_it_asmc(.swift_ptr, matrix_multiplication_ptr, array_ptr_1, array_ptr_2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
+        let swift_rc = time_it_swift_2d(.swift_rosetta, matrix_multiplication_rc, array_2d_1, array_2d_2, use_ns)
+        let c_mine = time_it_asmc(.c_mine, matrix_multiplication_c, array_ptr_1, array_ptr_2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
        
         // rosetta code c implementation uses unique order so it needs its own special timing
         let rcc_output: UnsafeMutablePointer<Double> = .allocate(capacity: Int(outer1) * Int(outer2));
-        let rcc_time = time_it_core("Rosetta Code C", function: {
+        let rcc_time = time_it_core(.c_rosetta, function: {
             matrix_multiplication_c_rc(outer1, inner, outer2, array_ptr_1, array_ptr_2, rcc_output)
         }, use_ns)
  
-        let asm_basic = time_it_asmc("Basic Assembly", matrix_multiplication_asm_basic, array_ptr_1, array_ptr_2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
-        let asm_simd = time_it_asmc("SIMD Assembly", matrix_multiplication_asm_simd, array_ptr_1, array_ptr_2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
+        let asm_basic = time_it_asmc(FunctionType.asm_basic, matrix_multiplication_asm_basic, array_ptr_1, array_ptr_2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
+        let asm_simd = time_it_asmc(.asm_simd, matrix_multiplication_asm_simd, array_ptr_1, array_ptr_2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
        
-        if verifcation(matrices_2d: [swift_2d, swift_rc], matrices_1d: [swift_1d], matrices_ptr: [swift_ptr, c_mine, asm_basic, asm_simd, (name: "Rosetta Code C", output: rcc_output, time: rcc_time)]) {
+        if verifcation(matrices_2d: [swift_2d, swift_rc], matrices_1d: [swift_1d], matrices_ptr: [swift_ptr, c_mine, asm_basic, asm_simd, (result: rcc_time, matrix: rcc_output)]) {
             print("All matrices verified equal.")
         }
+
         free(array_ptr_1)
         free(array_ptr_2)
-        return
+
+        let results = [
+            swift_2d.result,
+            swift_1d.result,
+            swift_ptr.result,
+            swift_rc.result,
+            c_mine.result,
+            rcc_time,
+            asm_basic.result,
+            asm_simd.result
+        ]
+        export_csv(results: results, cacheName: cacheName)
+
     }
 
     // returns true of all pass
-    static func verifcation(matrices_2d: [(name: String, output: [[Double]], time: Double)], matrices_1d: [(name: String, output: [Double], time: Double)], matrices_ptr: [(name: String, output: UnsafeMutablePointer<Double>, time: Double)]) -> Bool {
-        guard matrices_2d.isEmpty == false, matrices_2d.first!.output.isEmpty == false  else {
+    static func verifcation(matrices_2d: [(result: TimeResult, matrix: [[Double]])], matrices_1d: [(result: TimeResult, matrix: [Double])], matrices_ptr: [(result: TimeResult,  matrix: UnsafeMutablePointer<Double>)]) -> Bool {
+        guard matrices_2d.isEmpty == false, matrices_2d.first!.matrix.isEmpty == false  else {
             print("Verification: Swift Arrays are empty")
             return false
         }
-       let rows = matrices_2d.first!.output.count // rows
-       let cols = matrices_2d.first!.output[0].count // rows
+       let rows = matrices_2d.first!.matrix.count // rows
+       let cols = matrices_2d.first!.matrix[0].count // rows
        for i in 0..<rows {
             for j in 0..<cols {
                 // get values from swift array first
                 var array: [(name: String, number: Double)] = matrices_2d.map({
-                    (name: $0.name, number: $0.output[i][j])
+                    (name: $0.result.type.rawValue, number: $0.matrix[i][j])
                 })
 
-                for matrix in matrices_ptr {
-                    array.append((name: matrix.name, number: matrix.output[i * cols + j]))
+                for (result, matrix) in matrices_ptr {
+                    array.append((name: result.type.rawValue, number: matrix[i * cols + j]))
                 }
 
-                for matrix in matrices_1d {
-                    array.append((name: matrix.name, number: matrix.output[i * cols + j]))
+                for (result, matrix) in matrices_1d {
+                    array.append((name: result.type.rawValue, number: matrix[i * cols + j]))
                 }
 
                 if let mismatch = array.first(where: { $0.number != array.first!.number }) {
                     print("Mismatch found: \(mismatch.name) at row \(i), col \(j) equals \(mismatch.number) not \(array.first?.number ?? 0) like \(array.first?.name ?? "nil")")
                     return false
                 }
-
-             
-                
-
             }
        }
-
        return true
+    }
+
+    // want to export this to a table to do plots and stuff
+    static func export_csv(results: [TimeResult], cacheName: String? = nil) {
+        guard !results.isEmpty else {
+            return
+        }
+        var csv_data: String = "Name, Time (s), Result Width x Height, Cache Level"
+
+        for result in results {
+            let output: String = "\n\(result.type.rawValue),\(String(result.time)),\(result.width) x \(result.height), \(result.cache_level)"
+            csv_data.append(output)
+        }
+     
+            let date = Date.now.formatted(date: .numeric, time: .shortened) 
+            let directoryURL = URL(fileURLWithPath: "test_results/\(date)/", isDirectory: true)
+
+            do {
+                try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true, attributes: nil)
+            } catch {
+                print("Failed to create directory: \(error.localizedDescription)")
+            }
+            var fileURL: URL = directoryURL
+            if let cacheName {
+                fileURL.appendPathComponent("\(cacheName).csv")
+            } else {
+                let width = results[0].width
+                let height = results[0].height
+                fileURL.appendPathComponent("\(width) by \(height).csv")
+            }
+           do {
+             try csv_data.write(to: fileURL, atomically: false, encoding: .utf8)
+            } catch {
+                print("Error: Unable to Export to File (\(error))")
+            }
+
     }
 
     static func main() {
