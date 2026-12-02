@@ -1,5 +1,4 @@
 import Foundation
-import Darwin
 import C_ASM
 
 // this is testing code, i was thinking it would be akin to testing and timing in the lab being interchangable but for the matmul implementations, 
@@ -58,10 +57,14 @@ struct MyProgram {
 
    // returns time in seconds
    static func time_it_core(_ type: FunctionType, function: () -> Void, _ use_ns: Bool = false) -> TimeResult {
-        let start = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+        var start = timespec()
+        var end = timespec()
+        clock_gettime(CLOCK_MONOTONIC, &start)
         function()
-        let end = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
-        let time_ns: Double = (Double) (end - start)   
+        clock_gettime(CLOCK_MONOTONIC, &end)
+        let start_ns = Double(start.tv_sec) * 1e9 + Double(start.tv_nsec)
+        let end_ns = Double(end.tv_sec) * 1e9 + Double(end.tv_nsec)
+        let time_ns: Double = (Double) (end_ns - start_ns)   
         let time_s: Double = time_ns * (1e-9) // in seconds
         if use_ns {
             print("\(type) done in \(String(format: "%.4f", time_ns)) nanoseconds.")
@@ -216,8 +219,8 @@ struct MyProgram {
         var rcc_time = time_it_core(.c_rosetta, function: {
             matrix_multiplication_c_rc(outer1, inner, outer2, array_ptr_1, array_ptr_2, rcc_output)
         }, use_ns)
-        rcc_time.height = Int(outer1)
-        rcc_time.width = Int(outer2)
+        rcc_time.width = Int(outer1)
+        rcc_time.height = Int(outer2)
  
         let asm_basic = time_it_asmc(FunctionType.asm_basic, matrix_multiplication_asm_basic, array_ptr_1, array_ptr_2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
         let asm_simd = time_it_asmc(.asm_simd, matrix_multiplication_asm_simd, array_ptr_1, array_ptr_2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
