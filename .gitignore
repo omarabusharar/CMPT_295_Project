@@ -17,6 +17,8 @@
 
 *.trace
 # Used Xcode Instruments to sub for perf (filesize too big for 10 trials, 1.62 gigs)
+.swiftpm
+
 
 test_results 
 # for now

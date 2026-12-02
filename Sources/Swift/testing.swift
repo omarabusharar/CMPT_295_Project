@@ -216,8 +216,8 @@ struct MyProgram {
         var rcc_time = time_it_core(.c_rosetta, function: {
             matrix_multiplication_c_rc(outer1, inner, outer2, array_ptr_1, array_ptr_2, rcc_output)
         }, use_ns)
-        rcc_time.width = Int(outer1)
-        rcc_time.height = Int(outer2)
+        rcc_time.height = Int(outer1)
+        rcc_time.width = Int(outer2)
  
         let asm_basic = time_it_asmc(FunctionType.asm_basic, matrix_multiplication_asm_basic, array_ptr_1, array_ptr_2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
         let asm_simd = time_it_asmc(.asm_simd, matrix_multiplication_asm_simd, array_ptr_1, array_ptr_2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
