@@ -5,14 +5,14 @@ This project tests various implementations of matrix multiplication across cache
 Couldn't include the trace done with Xcode Instruments cause its 8 gigs. I measured CPU Counters, CPU Profiling, Allocations, stdio, to view any trends.
 
 ## Requirements
-- macOS 12 to 26 (not tested on anything besides macOS 12)
+- macOS 12+ (13+ untested)
 - Intel processor
-- Swift 5.7.1 (any version of Swift 5, 5.7.1+ should be fine. Unsure about Swift 6 cause of its checks)
-- Xcode 14.2+
+- Swift 5.7.1+ (Swift 6 may warn about concurrency, untested)
+- Xcode 14.2+ (for use of Instruments + swift build, Xcode CLI lacks ability to use Package.swift unless full Xcode is installed)
 
 ## Structure
 The project uses a Package.swift format to have type and error checking while developing. C compiling settings are set in Package.swift to `-O3`.
-I can ensure the project runs fine on macOS 12 on an Intel Mac.
+I can ensure the project runs fine on macOS 12 on an Intel Mac. It should also run fine in subsequent versions but not tested. Doesn't support Apple Silicon due to use of assembly + lack of L3 cache in those systems.
 
 ## Build Commands
 Has to be done in project directory.
