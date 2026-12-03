@@ -4,7 +4,7 @@ Name, Time (s), Result Width x Height, Cache Level
 Pointer Swift,3.7000000000000005e-05,20 x 50, L1d
 Rosetta Code Swift,0.00020700000000000002,20 x 50, L1d
 Mine C,3.1e-05,20 x 50, L1d
-Rosetta Code C,3.1e-05,50 x 20, L1d
+Rosetta Code C,3.1e-05,20 x 50, L1d
 Basic Assembly,6.8e-05,20 x 50, L1d
 SIMD Assembly,1.7e-05,20 x 50, L1d
 2D Swift,0.0020210000000000002,64 x 149, L2
@@ -12,7 +12,7 @@ SIMD Assembly,1.7e-05,20 x 50, L1d
 Pointer Swift,0.0015420000000000002,64 x 149, L2
 Rosetta Code Swift,0.00559,64 x 149, L2
 Mine C,0.001142,64 x 149, L2
-Rosetta Code C,0.001186,149 x 64, L2
+Rosetta Code C,0.001186,64 x 149, L2
 Basic Assembly,0.0018020000000000002,64 x 149, L2
 SIMD Assembly,0.000458,64 x 149, L2
 2D Swift,0.14027900000000001,312 x 703, L3
@@ -20,7 +20,7 @@ SIMD Assembly,0.000458,64 x 149, L2
 Pointer Swift,0.121411,312 x 703, L3
 Rosetta Code Swift,0.528441,312 x 703, L3
 Mine C,0.112115,312 x 703, L3
-Rosetta Code C,0.11361600000000001,703 x 312, L3
+Rosetta Code C,0.11361600000000001,312 x 703, L3
 Basic Assembly,0.15190900000000002,312 x 703, L3
 SIMD Assembly,0.035179,312 x 703, L3
 2D Swift,0.7224780000000001,532 x 1199, ~50% in RAM
@@ -28,7 +28,7 @@ SIMD Assembly,0.035179,312 x 703, L3
 Pointer Swift,0.5932930000000001,532 x 1199, ~50% in RAM
 Rosetta Code Swift,3.0145890000000004,532 x 1199, ~50% in RAM
 Mine C,0.561453,532 x 1199, ~50% in RAM
-Rosetta Code C,0.561934,1199 x 532, ~50% in RAM
+Rosetta Code C,0.561934,532 x 1199, ~50% in RAM
 Basic Assembly,0.74609,532 x 1199, ~50% in RAM
 SIMD Assembly,0.21410200000000001,532 x 1199, ~50% in RAM
 2D Swift,3.8983640000000004,808 x 1823, ~75% in RAM
@@ -36,6 +36,6 @@ SIMD Assembly,0.21410200000000001,532 x 1199, ~50% in RAM
 Pointer Swift,3.216034,808 x 1823, ~75% in RAM
 Rosetta Code Swift,14.218221000000002,808 x 1823, ~75% in RAM
 Mine C,3.0421530000000003,808 x 1823, ~75% in RAM
-Rosetta Code C,3.0031820000000002,1823 x 808, ~75% in RAM
+Rosetta Code C,3.0031820000000002,808 x 1823, ~75% in RAM
 Basic Assembly,3.959137,808 x 1823, ~75% in RAM
 SIMD Assembly,1.6527740000000002,808 x 1823, ~75% in RAM
