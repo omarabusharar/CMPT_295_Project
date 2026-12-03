@@ -284,9 +284,9 @@ struct MyProgram {
             return
         }
     
-        let date = date.formatted(date: .numeric, time: .shortened) 
+        let date = date.formatted(date: .numeric, time: .shortened).replacingOccurrences(of: ", ", with: " ").replacingOccurrences(of: ":", with: "_").replacingOccurrences(of: "-", with: "_")
         var csv_data: String = ""
-        let directoryURL = URL(fileURLWithPath: "test_results/\(date)/", isDirectory: true)
+        let directoryURL = URL(fileURLWithPath: "test_results/", isDirectory: true)
         do {
                 try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true, attributes: nil)
         } catch {
@@ -300,11 +300,11 @@ struct MyProgram {
             
             var fileURL: URL = directoryURL
             if cacheName != nil {
-                fileURL.appendPathComponent("results.csv") // initially had it broken by cache lvl to seperate files but easier to keep it all in one
+                fileURL.appendPathComponent("\(date)_cache_results.csv") // initially had it broken by cache lvl to seperate files but easier to keep it all in one
             } else {
                 let width = results[0].width
                 let height = results[0].height
-                fileURL.appendPathComponent("\(width) by \(height).csv")
+                fileURL.appendPathComponent("\(date) \(width) by \(height).csv")
             }
            do {
             if  FileManager.default.fileExists(atPath: fileURL.path) {
