@@ -41,3 +41,10 @@ Results are output in the working directory under test_results.
 The Swift and C Rosetta Code implementations were used as references for the measurements in `Paper.pdf` and the CSV files. Their source is not included in this repository. See the [Swift implementation](https://rosettacode.org/wiki/Matrix_multiplication#Swift) and [C implementation](https://rosettacode.org/wiki/Matrix_multiplication#C) on Rosetta Code for the source pages and their licensing information.
 
 The current benchmark executable only runs implementations by me which are in this repository.
+
+## Licensing
+
+- `Sources/` and `Package.swift` are licensed under the MIT License. [LICENSE](LICENSE).
+- README, `Paper.pdf`, and all files under `paper_test_results/` are licensed under CC BY 4.0. [CC BY 4.0 notice](LICENSES/CC-BY-4.0.md).
+- Code excerpts included in `Paper.pdf` are licensed under MIT.
+- The linked Rosetta Code pages are third-party material and are not covered by these licenses.
