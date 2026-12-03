@@ -1,0 +1,41 @@
+Name, Time (s), Result Width x Height, Cache Level
+2D Swift,7.6e-05,20 x 50, L1d
+1D Swift,8.300000000000001e-05,20 x 50, L1d
+Pointer Swift,5.7e-05,20 x 50, L1d
+Rosetta Code Swift,0.00021500000000000002,20 x 50, L1d
+Mine C,5.5e-05,20 x 50, L1d
+Rosetta Code C,5.6000000000000006e-05,50 x 20, L1d
+Basic Assembly,5.9000000000000004e-05,20 x 50, L1d
+SIMD Assembly,1.2e-05,20 x 50, L1d
+2D Swift,0.002016,64 x 149, L2
+1D Swift,0.0014420000000000001,64 x 149, L2
+Pointer Swift,0.001467,64 x 149, L2
+Rosetta Code Swift,0.005928,64 x 149, L2
+Mine C,0.001124,64 x 149, L2
+Rosetta Code C,0.0011200000000000001,149 x 64, L2
+Basic Assembly,0.001742,64 x 149, L2
+SIMD Assembly,0.000426,64 x 149, L2
+2D Swift,0.13828600000000002,312 x 703, L3
+1D Swift,0.12452700000000001,312 x 703, L3
+Pointer Swift,0.121246,312 x 703, L3
+Rosetta Code Swift,0.51063,312 x 703, L3
+Mine C,0.11085900000000001,312 x 703, L3
+Rosetta Code C,0.111502,703 x 312, L3
+Basic Assembly,0.147008,312 x 703, L3
+SIMD Assembly,0.040366,312 x 703, L3
+2D Swift,0.6966650000000001,532 x 1199, ~50% in RAM
+1D Swift,0.604213,532 x 1199, ~50% in RAM
+Pointer Swift,0.598168,532 x 1199, ~50% in RAM
+Rosetta Code Swift,3.0569110000000004,532 x 1199, ~50% in RAM
+Mine C,0.572929,532 x 1199, ~50% in RAM
+Rosetta Code C,0.5948060000000001,1199 x 532, ~50% in RAM
+Basic Assembly,0.7113860000000001,532 x 1199, ~50% in RAM
+SIMD Assembly,0.21723,532 x 1199, ~50% in RAM
+2D Swift,3.884208,808 x 1823, ~75% in RAM
+1D Swift,3.048341,808 x 1823, ~75% in RAM
+Pointer Swift,3.077087,808 x 1823, ~75% in RAM
+Rosetta Code Swift,14.224544000000002,808 x 1823, ~75% in RAM
+Mine C,2.939972,808 x 1823, ~75% in RAM
+Rosetta Code C,2.963464,1823 x 808, ~75% in RAM
+Basic Assembly,3.8398630000000002,808 x 1823, ~75% in RAM
+SIMD Assembly,1.656036,808 x 1823, ~75% in RAM
