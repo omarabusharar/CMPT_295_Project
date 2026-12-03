@@ -178,16 +178,12 @@ struct MyProgram {
                     matrix_multiplication_asm_simd(warm1_ptr, warm2_ptr, output, outer, outer, inner)
                 case .c_mine: 
                     matrix_multiplication_c(warm1_ptr, warm2_ptr, output, outer, outer, inner)
-                case .c_rosetta:
-                    matrix_multiplication_c_rc(outer, inner, outer, warm1_ptr, warm2_ptr, output)
                 case .swift_1d:
                     _ = matrix_multiplication_flat(warm1_1d, warm2_1d, outer1: outer, outer2: outer, inner: inner)
                 case .swift_2d: 
                     _ = matrix_multiplication(warm1_2d, warm2_2d)
                 case .swift_ptr: 
                     matrix_multiplication_ptr(warm1_ptr, warm2_ptr, output, outer, outer, inner)
-                case .swift_rosetta: 
-                   _ = matrix_multiplication_rc(warm1_2d, warm2_2d)
             }
         }
        
@@ -211,21 +207,11 @@ struct MyProgram {
         let swift_2d = time_it_swift_2d(.swift_2d, matrix_multiplication, array_2d_1, array_2d_2, use_ns)
         let swift_1d = time_it_swift_1d(.swift_1d, matrix_multiplication_flat, array_1d_1, array_1d_2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
         let swift_ptr = time_it_asmc(.swift_ptr, matrix_multiplication_ptr, array_ptr_1, array_ptr_2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
-        let swift_rc = time_it_swift_2d(.swift_rosetta, matrix_multiplication_rc, array_2d_1, array_2d_2, use_ns)
         let c_mine = time_it_asmc(.c_mine, matrix_multiplication_c, array_ptr_1, array_ptr_2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
-       
-        // rosetta code c implementation uses unique order so it needs its own special timing
-        let rcc_output: UnsafeMutablePointer<Double> = .allocate(capacity: Int(outer1) * Int(outer2));
-        var rcc_time = time_it_core(.c_rosetta, function: {
-            matrix_multiplication_c_rc(outer1, inner, outer2, array_ptr_1, array_ptr_2, rcc_output)
-        }, use_ns)
-        rcc_time.width = Int(outer2)
-        rcc_time.height = Int(outer1)
- 
         let asm_basic = time_it_asmc(FunctionType.asm_basic, matrix_multiplication_asm_basic, array_ptr_1, array_ptr_2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
         let asm_simd = time_it_asmc(.asm_simd, matrix_multiplication_asm_simd, array_ptr_1, array_ptr_2, outer1: outer1, outer2: outer2, inner: inner, use_ns)
        
-        if verifcation(matrices_2d: [swift_2d, swift_rc], matrices_1d: [swift_1d], matrices_ptr: [swift_ptr, c_mine, asm_basic, asm_simd, (result: rcc_time, matrix: rcc_output)]) {
+        if verifcation(matrices_2d: [swift_2d], matrices_1d: [swift_1d], matrices_ptr: [swift_ptr, c_mine, asm_basic, asm_simd]) {
             print("All matrices verified equal.")
         }
 
@@ -236,9 +222,7 @@ struct MyProgram {
             swift_2d.result,
             swift_1d.result,
             swift_ptr.result,
-            swift_rc.result,
             c_mine.result,
-            rcc_time,
             asm_basic.result,
             asm_simd.result
         ]
